@@ -1,0 +1,636 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function absDiff(a, b) {
+      return a >= b ? a - b : b - a;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserPublicProfile(data, pathUid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'chessComUsername',
+          'performanceElo',
+          'peakPerformanceElo',
+          'averageAccuracy',
+          'gamesPlayed',
+          'puzzlesSolved',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'chessComUsername',
+          'performanceElo',
+          'peakPerformanceElo',
+          'averageAccuracy',
+          'gamesPlayed',
+          'puzzlesSolved',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == pathUid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.chessComUsername is string && data.chessComUsername.size() <= 40
+        && isNumberInRange(data.performanceElo, 400, 3200)
+        && isNumberInRange(data.peakPerformanceElo, 400, 3200)
+        && isNumberInRange(data.averageAccuracy, 0, 100)
+        && isNonNegInt(data.gamesPlayed, 100000)
+        && isNonNegInt(data.puzzlesSolved, 100000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateAccount(data, pathUid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == pathUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBotStyle(style) {
+      return style is map
+        && style.keys().hasAll([
+          'aggression',
+          'tactical',
+          'positional',
+          'endgame',
+          'openingDepth',
+          'riskTolerance',
+          'blunderTendency'
+        ])
+        && style.keys().hasOnly([
+          'aggression',
+          'tactical',
+          'positional',
+          'endgame',
+          'openingDepth',
+          'riskTolerance',
+          'blunderTendency'
+        ])
+        && isNumberInRange(style.aggression, 0, 100)
+        && isNumberInRange(style.tactical, 0, 100)
+        && isNumberInRange(style.positional, 0, 100)
+        && isNumberInRange(style.endgame, 0, 100)
+        && isNumberInRange(style.openingDepth, 0, 100)
+        && isNumberInRange(style.riskTolerance, 0, 100)
+        && isNumberInRange(style.blunderTendency, 0, 100);
+    }
+
+    function isValidOpeningNameList(arr) {
+      return arr is list
+        && arr.size() <= 4
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 40));
+    }
+
+    function isValidBotEmulation(em) {
+      return em is map
+        && em.keys().hasAll([
+          'archetype',
+          'openingElo',
+          'middlegameElo',
+          'endgameElo',
+          'avgCentipawnLoss',
+          'blunderRate',
+          'mistakeRate',
+          'inaccuracyRate',
+          'tacticalFindRate',
+          'exchangeAppetite',
+          'queenTradeTendency',
+          'bishopVsKnightBias',
+          'pawnStormRate',
+          'kingSafetyPriority',
+          'sacrificeAppetite',
+          'castlingPreference',
+          'whiteOpenings',
+          'blackOpenings',
+          'strategySummary'
+        ])
+        && em.keys().hasOnly([
+          'archetype',
+          'openingElo',
+          'middlegameElo',
+          'endgameElo',
+          'avgCentipawnLoss',
+          'blunderRate',
+          'mistakeRate',
+          'inaccuracyRate',
+          'tacticalFindRate',
+          'exchangeAppetite',
+          'queenTradeTendency',
+          'bishopVsKnightBias',
+          'pawnStormRate',
+          'kingSafetyPriority',
+          'sacrificeAppetite',
+          'castlingPreference',
+          'whiteOpenings',
+          'blackOpenings',
+          'strategySummary'
+        ])
+        && em.archetype is string && em.archetype.size() >= 2 && em.archetype.size() <= 48
+        && isNumberInRange(em.openingElo, 400, 3200)
+        && isNumberInRange(em.middlegameElo, 400, 3200)
+        && isNumberInRange(em.endgameElo, 400, 3200)
+        && isNumberInRange(em.avgCentipawnLoss, 0, 500)
+        && isNumberInRange(em.blunderRate, 0, 100)
+        && isNumberInRange(em.mistakeRate, 0, 100)
+        && isNumberInRange(em.inaccuracyRate, 0, 100)
+        && isNumberInRange(em.tacticalFindRate, 0, 100)
+        && isNumberInRange(em.exchangeAppetite, 0, 100)
+        && isNumberInRange(em.queenTradeTendency, 0, 100)
+        && isNumberInRange(em.bishopVsKnightBias, -100, 100)
+        && isNumberInRange(em.pawnStormRate, 0, 100)
+        && isNumberInRange(em.kingSafetyPriority, 0, 100)
+        && isNumberInRange(em.sacrificeAppetite, 0, 100)
+        && em.castlingPreference in ['kingside', 'queenside', 'flexible', 'delayed']
+        && isValidOpeningNameList(em.whiteOpenings)
+        && isValidOpeningNameList(em.blackOpenings)
+        && em.strategySummary is string && em.strategySummary.size() <= 220;
+    }
+
+    function isValidOpeningBookEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['fenKey', 'moveSan', 'count'])
+        && entry.keys().hasOnly(['fenKey', 'moveSan', 'count'])
+        && entry.fenKey is string && entry.fenKey.size() >= 5 && entry.fenKey.size() <= 100
+        && entry.moveSan is string && entry.moveSan.size() >= 2 && entry.moveSan.size() <= 16
+        && isNonNegInt(entry.count, 10000);
+    }
+
+    function isValidOpeningBook(book) {
+      return book is list
+        && book.size() <= 40
+        && (book.size() == 0 || isValidOpeningBookEntry(book[0]));
+    }
+
+    function isValidChessBot(data, pathBotId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'ownerName',
+          'name',
+          'avatarKey',
+          'trainingMethod',
+          'sourceUsername',
+          'visibility',
+          'elo',
+          'gamesVsHumans',
+          'wins',
+          'draws',
+          'losses',
+          'trainingGamesCount',
+          'adaptiveMovesLearned',
+          'style',
+          'openingBook',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'ownerName',
+          'name',
+          'avatarKey',
+          'trainingMethod',
+          'sourceUsername',
+          'visibility',
+          'elo',
+          'gamesVsHumans',
+          'wins',
+          'draws',
+          'losses',
+          'trainingGamesCount',
+          'adaptiveMovesLearned',
+          'style',
+          'openingBook',
+          'emulation',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathBotId
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 48
+        && data.avatarKey in ['knight', 'queen', 'king']
+        && data.trainingMethod in ['chesscom', 'adaptive']
+        && data.sourceUsername is string && data.sourceUsername.size() <= 40
+        && data.visibility in ['public', 'private']
+        && isNumberInRange(data.elo, 400, 3200)
+        && isNonNegInt(data.gamesVsHumans, 100000)
+        && isNonNegInt(data.wins, 100000)
+        && isNonNegInt(data.draws, 100000)
+        && isNonNegInt(data.losses, 100000)
+        && (data.wins + data.draws + data.losses) == data.gamesVsHumans
+        && isNonNegInt(data.trainingGamesCount, 50000)
+        && isNonNegInt(data.adaptiveMovesLearned, 500000)
+        && isValidBotStyle(data.style)
+        && isValidOpeningBook(data.openingBook)
+        && (!('emulation' in data) || isValidBotEmulation(data.emulation))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassifications(cls) {
+      return cls is map
+        && cls.keys().hasAll([
+          'brilliant',
+          'great',
+          'best',
+          'excellent',
+          'good',
+          'book',
+          'inaccuracy',
+          'mistake',
+          'blunder',
+          'miss'
+        ])
+        && cls.keys().hasOnly([
+          'brilliant',
+          'great',
+          'best',
+          'excellent',
+          'good',
+          'book',
+          'inaccuracy',
+          'mistake',
+          'blunder',
+          'miss'
+        ])
+        && isNonNegInt(cls.brilliant, 400)
+        && isNonNegInt(cls.great, 400)
+        && isNonNegInt(cls.best, 400)
+        && isNonNegInt(cls.excellent, 400)
+        && isNonNegInt(cls.good, 400)
+        && isNonNegInt(cls.book, 400)
+        && isNonNegInt(cls.inaccuracy, 400)
+        && isNonNegInt(cls.mistake, 400)
+        && isNonNegInt(cls.blunder, 400)
+        && isNonNegInt(cls.miss, 400);
+    }
+
+    function isValidAnalyzedGame(data, pathGameId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'botId',
+          'botName',
+          'botElo',
+          'effortLevel',
+          'playerColor',
+          'result',
+          'termination',
+          'pgn',
+          'moveCount',
+          'playerAccuracy',
+          'botAccuracy',
+          'avgCentipawnLoss',
+          'impliedElo',
+          'classifications',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'botId',
+          'botName',
+          'botElo',
+          'effortLevel',
+          'playerColor',
+          'result',
+          'termination',
+          'pgn',
+          'moveCount',
+          'playerAccuracy',
+          'botAccuracy',
+          'avgCentipawnLoss',
+          'impliedElo',
+          'classifications',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathGameId
+        && isValidId(data.userId)
+        && isValidId(data.botId)
+        && data.botName is string && data.botName.size() >= 1 && data.botName.size() <= 48
+        && isNumberInRange(data.botElo, 400, 3200)
+        && isNumberInRange(data.effortLevel, 0, 100)
+        && data.playerColor in ['w', 'b']
+        && data.result in ['win', 'loss', 'draw']
+        && data.termination is string && data.termination.size() >= 1 && data.termination.size() <= 40
+        && data.pgn is string && data.pgn.size() <= 12000
+        && isNonNegInt(data.moveCount, 400)
+        && isNumberInRange(data.playerAccuracy, 0, 100)
+        && isNumberInRange(data.botAccuracy, 0, 100)
+        && isNumberInRange(data.avgCentipawnLoss, 0, 2000)
+        && isNumberInRange(data.impliedElo, 400, 3200)
+        && isValidClassifications(data.classifications)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGamePuzzle(data, pathPuzzleId) {
+      return data.keys().hasAll([
+          'id',
+          'sourceGameId',
+          'sourceUserId',
+          'sourcePlayerName',
+          'fen',
+          'solutionUci',
+          'solutionSan',
+          'sideToMove',
+          'theme',
+          'classification',
+          'difficultyElo',
+          'evalGainCp',
+          'attempts',
+          'solves',
+          'isPublished',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'sourceGameId',
+          'sourceUserId',
+          'sourcePlayerName',
+          'fen',
+          'solutionUci',
+          'solutionSan',
+          'sideToMove',
+          'theme',
+          'classification',
+          'difficultyElo',
+          'evalGainCp',
+          'attempts',
+          'solves',
+          'isPublished',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == pathPuzzleId
+        && isValidId(data.sourceGameId)
+        && isValidId(data.sourceUserId)
+        && data.sourcePlayerName is string && data.sourcePlayerName.size() >= 1 && data.sourcePlayerName.size() <= 60
+        && data.fen is string && data.fen.size() >= 15 && data.fen.size() <= 120
+        && data.solutionUci is string && data.solutionUci.size() >= 4 && data.solutionUci.size() <= 10
+        && data.solutionSan is string && data.solutionSan.size() >= 2 && data.solutionSan.size() <= 16
+        && data.sideToMove in ['w', 'b']
+        && data.theme in ['checkmate', 'brilliant', 'best_move', 'tactical_crush']
+        && data.classification in ['brilliant', 'great', 'best', 'checkmate']
+        && isNumberInRange(data.difficultyElo, 600, 3000)
+        && isNumberInRange(data.evalGainCp, 0, 10000)
+        && isNonNegInt(data.attempts, 1000000)
+        && isNonNegInt(data.solves, 1000000)
+        && data.solves <= data.attempts
+        && data.isPublished == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Public user chess profile (NO PII)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'chessComUsername',
+          'performanceElo',
+          'peakPerformanceElo',
+          'averageAccuracy',
+          'gamesPlayed',
+          'puzzlesSolved',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Private PII subcollection (owner only)
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivateAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    // Trained chess bots
+    match /bots/{botId} {
+      allow get: if isSignedIn()
+        && isValidId(botId)
+        && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(botId)
+        && isValidChessBot(incoming(), botId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().gamesVsHumans == 0
+        && incoming().wins == 0
+        && incoming().draws == 0
+        && incoming().losses == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(botId)
+        && isValidChessBot(incoming(), botId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1 (Owner): Update training weights, emulation profile, opening book, or bot settings
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'avatarKey',
+              'visibility',
+              'trainingGamesCount',
+              'adaptiveMovesLearned',
+              'style',
+              'openingBook',
+              'emulation',
+              'updatedAt'
+            ])
+          )
+          ||
+          // Action 2 (Any Verified Player): Record rated human match result & bounded Elo change
+          (
+            (existing().visibility == 'public' || existing().ownerId == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'elo',
+              'gamesVsHumans',
+              'wins',
+              'draws',
+              'losses',
+              'updatedAt'
+            ])
+            && incoming().gamesVsHumans == existing().gamesVsHumans + 1
+            && incoming().wins >= existing().wins
+            && incoming().draws >= existing().draws
+            && incoming().losses >= existing().losses
+            && absDiff(incoming().elo, existing().elo) <= 64
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(botId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Analyzed games (owner-only private records, immutable after creation)
+    match /games/{gameId} {
+      allow get: if isSignedIn()
+        && isValidId(gameId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(gameId)
+        && isValidAnalyzedGame(incoming(), gameId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(gameId)
+        && existing().userId == request.auth.uid;
+    }
+
+    // Community tactical puzzles extracted from user games
+    match /puzzles/{puzzleId} {
+      allow get: if isSignedIn()
+        && isValidId(puzzleId)
+        && existing().isPublished == true;
+
+      allow list: if isSignedIn()
+        && existing().isPublished == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(puzzleId)
+        && isValidGamePuzzle(incoming(), puzzleId)
+        && incoming().sourceUserId == request.auth.uid
+        && incoming().attempts == 0
+        && incoming().solves == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(puzzleId)
+        && isValidGamePuzzle(incoming(), puzzleId)
+        && incoming().id == existing().id
+        && incoming().sourceGameId == existing().sourceGameId
+        && incoming().sourceUserId == existing().sourceUserId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().isPublished == true
+        // Action: Record a puzzle attempt and bounded difficulty Elo calibration
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'difficultyElo',
+          'attempts',
+          'solves',
+          'updatedAt'
+        ])
+        && incoming().attempts == existing().attempts + 1
+        && (incoming().solves == existing().solves || incoming().solves == existing().solves + 1)
+        && absDiff(incoming().difficultyElo, existing().difficultyElo) <= 40;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(puzzleId)
+        && existing().sourceUserId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Argentum Chess",
+  "description": "Silver and glass chess platform for training custom bots from Chess.com games or live play, running Stockfish-grade move analysis, solving community game puzzles, and tracking implied performance Elo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

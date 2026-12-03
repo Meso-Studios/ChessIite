@@ -1,0 +1,400 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public chess profile tracking implied performance Elo and summary stats without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "chessComUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "performanceElo": {
+          "type": "number",
+          "description": "Implied performance Elo computed from game accuracy and peak demonstrated games."
+        },
+        "peakPerformanceElo": {
+          "type": "number",
+          "description": "Highest single-game implied performance Elo achieved."
+        },
+        "averageAccuracy": {
+          "type": "number",
+          "description": "Rolling average move accuracy percentage (0-100)."
+        },
+        "gamesPlayed": {
+          "type": "number"
+        },
+        "puzzlesSolved": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "chessComUsername",
+        "performanceElo",
+        "peakPerformanceElo",
+        "averageAccuracy",
+        "gamesPlayed",
+        "puzzlesSolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Owner-only private account document isolating user PII such as email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "ChessBot": {
+      "title": "ChessBot",
+      "description": "Custom chess bot trained from scratch via Chess.com games or live adaptive play, rated by Elo against real humans.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "avatarKey": {
+          "type": "string",
+          "enum": ["knight", "queen", "king"]
+        },
+        "trainingMethod": {
+          "type": "string",
+          "enum": ["chesscom", "adaptive"]
+        },
+        "sourceUsername": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "elo": {
+          "type": "number"
+        },
+        "gamesVsHumans": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "draws": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "trainingGamesCount": {
+          "type": "number"
+        },
+        "adaptiveMovesLearned": {
+          "type": "number"
+        },
+        "style": {
+          "type": "object"
+        },
+        "openingBook": {
+          "type": "array"
+        },
+        "emulation": {
+          "type": "object",
+          "description": "Complete player playing-level (phase Elos, ACPL, error rates) and strategic DNA profile (repertoires, piece bias, queen trades, castling, pawn storms)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "name",
+        "avatarKey",
+        "trainingMethod",
+        "sourceUsername",
+        "visibility",
+        "elo",
+        "gamesVsHumans",
+        "wins",
+        "draws",
+        "losses",
+        "trainingGamesCount",
+        "adaptiveMovesLearned",
+        "style",
+        "openingBook",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalyzedGame": {
+      "title": "AnalyzedGame",
+      "description": "A completed chess game with full engine accuracy, move classifications, and implied performance Elo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "botId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "botName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "botElo": {
+          "type": "number"
+        },
+        "effortLevel": {
+          "type": "number"
+        },
+        "playerColor": {
+          "type": "string",
+          "enum": ["w", "b"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"]
+        },
+        "termination": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "pgn": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "moveCount": {
+          "type": "number"
+        },
+        "playerAccuracy": {
+          "type": "number"
+        },
+        "botAccuracy": {
+          "type": "number"
+        },
+        "avgCentipawnLoss": {
+          "type": "number"
+        },
+        "impliedElo": {
+          "type": "number"
+        },
+        "classifications": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "botId",
+        "botName",
+        "botElo",
+        "effortLevel",
+        "playerColor",
+        "result",
+        "termination",
+        "pgn",
+        "moveCount",
+        "playerAccuracy",
+        "botAccuracy",
+        "avgCentipawnLoss",
+        "impliedElo",
+        "classifications",
+        "createdAt"
+      ]
+    },
+    "GamePuzzle": {
+      "title": "GamePuzzle",
+      "description": "Tactical puzzle extracted from the best move, brilliant move, or checkmate of a user game, rated by difficulty Elo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceGameId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourcePlayerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fen": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 120
+        },
+        "solutionUci": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "solutionSan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "sideToMove": {
+          "type": "string",
+          "enum": ["w", "b"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["checkmate", "brilliant", "best_move", "tactical_crush"]
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["brilliant", "great", "best", "checkmate"]
+        },
+        "difficultyElo": {
+          "type": "number"
+        },
+        "evalGainCp": {
+          "type": "number"
+        },
+        "attempts": {
+          "type": "number"
+        },
+        "solves": {
+          "type": "number"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sourceGameId",
+        "sourceUserId",
+        "sourcePlayerName",
+        "fen",
+        "solutionUci",
+        "solutionSan",
+        "sideToMove",
+        "theme",
+        "classification",
+        "difficultyElo",
+        "evalGainCp",
+        "attempts",
+        "solves",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public chess performance profile for a signed-in user (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "Private owner-only account metadata isolating PII such as email."
+    },
+    "/bots/{botId}": {
+      "schema": { "$ref": "#/entities/ChessBot" },
+      "description": "Custom trained chess bots and their human-match Elo ratings."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/AnalyzedGame" },
+      "description": "Analyzed chess games owned by individual players."
+    },
+    "/puzzles/{puzzleId}": {
+      "schema": { "$ref": "#/entities/GamePuzzle" },
+      "description": "Published tactical puzzles extracted from real user games, rated by difficulty Elo."
+    }
+  }
+}
